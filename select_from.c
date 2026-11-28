@@ -283,7 +283,7 @@ int select_from(int argc, char* argv[], uint8_t human_readable)
 			goto cleanup;
 		}
 
-		strcpy_s(order_by, order_token_len + 1, order_token);
+		strncpy_s(order_by, order_token_len + 1, order_token, _TRUNCATE);
 	}
 
 	// ============= collect items =============
