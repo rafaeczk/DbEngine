@@ -14,6 +14,8 @@
 #include "print_help.h"
 #include "init.h"
 
+int _dowildcard = 0;
+
 int main(int argc, char* argv[])
 {
 	uint8_t human_readable = 0;

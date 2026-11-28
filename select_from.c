@@ -14,7 +14,9 @@
 #include <stdint.h>
 #include <string.h>
 
-int static compare_records(void* context, const void* a, const void* b);
+static OrderContext* g_order_context = NULL;
+
+static int compare_records(const void* a, const void* b);
 
 int select_from(int argc, char* argv[], uint8_t human_readable)
 {
@@ -363,13 +365,14 @@ int select_from(int argc, char* argv[], uint8_t human_readable)
 		order_context.payload_size = item_payload_size;
 		order_context.column_offset = column_offset;
 
-		qsort_s(
+		g_order_context = &order_context;
+		qsort(
 			matched_offsets,
 			matched_count,
 			sizeof(uint32_t),
-			compare_records,
-			&order_context
+			compare_records
 		);
+		g_order_context = NULL;
 	}
 
 	// ============= print header =============
@@ -613,9 +616,9 @@ cleanup:
 	return status;
 }
 
-int compare_records(void* _context, const void* a, const void* b)
+static int compare_records(const void* a, const void* b)
 {
-	OrderContext* context = (OrderContext*)_context;
+	OrderContext* context = g_order_context;
 
 	uint32_t offset_a = *(const uint32_t*)a;
 	uint32_t offset_b = *(const uint32_t*)b;
