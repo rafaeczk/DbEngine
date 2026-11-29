@@ -1,0 +1,1135 @@
+\documentclass[11pt,a4paper]{article}
+
+% --- Pakiety językowe i kodowanie (optymalne pod Overleaf / pdfLaTeX) ---
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[polish]{babel}
+
+% --- Geometria strony i typografia ---
+\usepackage{geometry}
+\geometry{
+    top=2.5cm,
+    bottom=2.5cm,
+    left=2.5cm,
+    right=2.5cm
+}
+\usepackage{microtype}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{enumitem}
+\emergencystretch 3em
+
+% --- Kolory i listingi kodu ---
+\usepackage{xcolor}
+\definecolor{codebg}{RGB}{248, 249, 250}
+\definecolor{codeborder}{RGB}{220, 224, 230}
+\definecolor{keywordcolor}{RGB}{0, 51, 179}
+\definecolor{commentcolor}{RGB}{128, 128, 128}
+\definecolor{stringcolor}{RGB}{6, 125, 23}
+\definecolor{numbercolor}{RGB}{140, 140, 140}
+\definecolor{titlecolor}{RGB}{24, 43, 73}
+\definecolor{linkcolor}{RGB}{0, 102, 204}
+
+\usepackage{listings}
+\lstset{
+    backgroundcolor=\color{codebg},
+    basicstyle=\ttfamily\small,
+    breakatwhitespace=false,
+    breaklines=true,
+    captionpos=b,
+    commentstyle=\color{commentcolor}\itshape,
+    frame=single,
+    framerule=0.6pt,
+    rulecolor=\color{codeborder},
+    keepspaces=true,
+    keywordstyle=\color{keywordcolor}\bfseries,
+    numbers=left,
+    numbersep=8pt,
+    numberstyle=\tiny\color{numbercolor},
+    showspaces=false,
+    showstringspaces=false,
+    showtabs=false,
+    stringstyle=\color{stringcolor},
+    tabsize=4,
+    xleftmargin=15pt,
+    framexleftmargin=15pt,
+    inputencoding=utf8,
+    literate=
+        {ą}{{\k{a}}}1
+        {ć}{{\'c}}1
+        {ę}{{\k{e}}}1
+        {ł}{{\l{}}}1
+        {ń}{{\'n}}1
+        {ó}{{\'o}}1
+        {ś}{{\'s}}1
+        {ź}{{\'z}}1
+        {ż}{{\.z}}1
+        {Ą}{{\k{A}}}1
+        {Ć}{{\'C}}1
+        {Ę}{{\k{E}}}1
+        {Ł}{{\L{}}}1
+        {Ń}{{\'N}}1
+        {Ó}{{\'O}}1
+        {Ś}{{\'S}}1
+        {Ź}{{\'Z}}1
+        {Ż}{{\.Z}}1
+}
+
+% --- Linki i metadane PDF ---
+\usepackage{hyperref}
+\hypersetup{
+    colorlinks=true,
+    linkcolor=linkcolor,
+    filecolor=linkcolor,
+    urlcolor=linkcolor,
+    citecolor=linkcolor,
+    pdftitle={Dokumentacja Projektu - Silnik Bazy Danych DbEngine},
+    pdfauthor={Rafał Krupa}
+}
+
+% --- Styl nagłówków ---
+\usepackage{titlesec}
+\titleformat{\section}{\Large\bfseries\color{titlecolor}}{\thesection.}{0.5em}{}
+\titleformat{\subsection}{\large\bfseries\color{titlecolor}}{\thesubsection.}{0.5em}{}
+\titleformat{\subsubsection}{\normalsize\bfseries\color{titlecolor}}{\thesubsubsection.}{0.5em}{}
+
+% ==============================================================================
+% DOKUMENT
+% ==============================================================================
+\begin{document}
+
+    \begin{titlepage}
+        \centering
+        \vspace*{2cm}
+        {\Huge \textbf{\color{titlecolor}Silnik Relacyjnej Bazy Danych}}\\[0.4cm]
+        {\LARGE \textbf{DbEngine}}\\[1.2cm]
+        {\large \textbf{Dokumentacja techniczna i architektoniczna projektu}}\\[0.3cm]
+        {\normalsize Projekt z implementacji niskopoziomowego silnika danych w języku C}\\[1.5cm]
+
+        \textbf{Rafał Krupa}\\
+
+        \vfill
+        \begin{minipage}{0.45\textwidth}
+            \flushleft
+            \textbf{Technologia:}\\
+            C (standard C11)\\
+            Format binarny pliku\\
+            System kompilacji: CMake
+        \end{minipage}
+        \hfill
+        \begin{minipage}{0.45\textwidth}
+            \flushright
+            \textbf{Status projektu:}\\
+            Wersja produkcyjna
+        \end{minipage}
+
+        \vspace{2cm}
+        {\large 2026 rok}
+    \end{titlepage}
+
+    \tableofcontents
+    \newpage
+
+% ==============================================================================
+% SEKCJA 1: WPROWADZENIE
+% ==============================================================================
+    \section{Wprowadzenie do projektu}
+
+    \subsection{Czym jest projekt DbEngine?}
+    \textbf{DbEngine} to autonomiczny, relacyjny silnik bazy danych napisany w języku C (standard C11), operujący bezpośrednio na binarnych plikach dyskowych w architekturze jednouzłowej (\textit{single-file embedded database}), zbliżonej koncepcyjnie do rozwiązań takich jak SQLite.
+
+    Projekt powstał w celu praktycznego zbadania i zrealizowania fundamentalnych mechanizmów inżynierii systemów baz danych bez pośrednictwa zewnętrznych bibliotek i frameworków. Całość logiki operacyjnej — od niskopoziomowej serializacji struktur w bajtach pliku, poprzez parsowanie i ewaluację warunków logicznych, po organizację przestrzeni dyskowej i mechanizmy optymalizacyjne — została zaimplementowana w czystym kodzie C.
+
+    Główne cechy systemu obejmują:
+    \begin{itemize}[leftmargin=1.5em]
+    \item \textbf{Autonomiczny format binarny:} Cała baza (katalog tabel, definicje schematów, wskaźniki rekordów oraz dane) przechowywana jest w pojedynczym pliku binarnym.
+    \item \textbf{Pełny zestaw operacji DDL i DML:} Obsługa tworzenia tabel (\texttt{create-table}), usuwania tabel (\texttt{drop-table}), wstawiania rekordów (\texttt{insert-into}), modyfikacji (\texttt{update}), usuwania logicznego (\texttt{delete-from}) oraz zapytań selekcyjnych z projekcją, funkcjami agregującymi i filtrowaniem (\texttt{select}).
+    \item \textbf{Integralność i autoincrement:} Wbudowana obsługa typów całkowitych, zmiennoprzecinkowych, tekstowych oraz kluczy głównych z automatyczną inkrementacją (\texttt{INT\_AUTO\_INC}).
+    \item \textbf{Zarządzanie przestrzenią dyskową (Soft-Delete i Vacuum):} Zastosowanie techniki usuwania logicznego z flagą \texttt{is\_deleted} oraz modułu kompresji i reorganizacji pliku bazy danych (\texttt{vacuum}), eliminującego pofragmentowane i usunięte dane.
+    \item \textbf{Interfejs wiersza poleceń (CLI):} Intuicyjny interfejs konsolowy obsługujący zarówno tryb surowy (dogodny dla automatyzacji i skryptów), jak i tryb czytelny dla użytkownika (flaga \texttt{-h} / \textit{human readable}).
+    \end{itemize}
+
+    \subsection{Architektura fizyczna pliku bazy danych}
+    Baza danych zorganizowana jest w ściśle ustrukturyzowany sposób, co pozwala na bezpośredni dostęp swobodny (\textit{random access}) za pomocą wskaźników przesunięć bajtowych (\textit{byte offsets}).
+
+    \begin{table}[h!]
+        \centering
+        \begin{tabular}{p{3.2cm} p{4.0cm} p{7.8cm}}
+            \toprule
+            \textbf{Segment pliku} & \textbf{Struktura C} & \textbf{Opis i zawartość} \\
+            \midrule
+            \textbf{Nagłówek pliku} & \texttt{DBHeader} (offset \texttt{0}) & Główny blok metadanych: sygnatura magiczna (\texttt{DB\_MAGIC}), wersja formatu (\texttt{version}), licznik zarejestrowanych tabel (\texttt{table\_count}) oraz zagnieżdżona tablica katalogu tabel. \\
+            \addlinespace
+            \textbf{Katalog tabel} & \texttt{TableEntry tables[16]} (wewnątrz \texttt{DBHeader}) & Tablica metadanych schematów: nazwy tabel, tablice kolumn (\texttt{Column}), liczniki wierszy, stan generatora autoinkrementacji oraz offsety \texttt{first\_record\_offset} i \texttt{last\_record\_offset}. \\
+            \addlinespace
+            \textbf{Rekord 1} & \texttt{RecordHeader} + ładunek danych & Nagłówek rekordu (\texttt{is\_deleted}, \texttt{next\_record\_offset}, \texttt{payload\_size}) oraz bezpośrednie, stałopozycyjne bajty kolumn. \\
+            \addlinespace
+            \textbf{Rekord 2} & \texttt{RecordHeader} + ładunek danych & Kolejny węzeł listy wiązanej powiązany wskaźnikiem z poprzednikiem. \\
+            \addlinespace
+            \dots & \dots & Kolejne rekordy dopisywane sekwencyjnie w przestrzeni pliku. \\
+            \bottomrule
+        \end{tabular}
+        \caption{Fizyczny układ struktur w pojedynczym pliku binarnym DbEngine.}
+    \end{table}
+
+    \begin{enumerate}[leftmargin=1.5em]
+    \item \textbf{Nagłówek bazy (\texttt{DBHeader}):}
+    Umieszczony zawsze na samym początku pliku pod offsetem \texttt{0}. Składa się z 8-bajtowej sygnatury magicznej (\texttt{magic}), numeru wersji formatu (\texttt{version}), licznika istniejących tabel (\texttt{table\_count}) oraz integralnie wbudowanej tablicy metadanych tabel (\texttt{TableEntry tables[MAX\_TABLES]}).
+    \item \textbf{Metadane tabeli (\texttt{TableEntry}):}
+    Zawierają nazwę tabeli (do 31 znaków), liczbę kolumn, definicje poszczególnych kolumn (\texttt{Column} — nazwa, typ, rozmiar), licznik rekordów, kolejną wartość autoinkrementacji oraz dwa kluczowe wskaźniki plikowe: offset pierwszego rekordu (\texttt{first\_record\_offset}) i offset ostatniego rekordu (\texttt{last\_record\_offset}).
+    \item \textbf{Organizacja rekordów w tabeli:}
+    Rekordy danej tabeli tworzą jednokierunkową listę wiązaną rozproszoną w przestrzeni pliku. Każdy rekord poprzedzony jest nagłówkiem \texttt{RecordHeader}, przechowującym flagę usunięcia (\texttt{is\_deleted}), offset do kolejnego rekordu tabeli (\texttt{next\_record\_offset}) oraz rozmiar faktycznego ładunku danych (\texttt{payload\_size}).
+    \end{enumerate}
+
+    \subsection{Przepływ sterowania w aplikacji}
+    Punktem wejścia programu jest funkcja \texttt{main()} w pliku \texttt{main.c}. Przed wykonaniem jakiejkolwiek operacji bazodanowej sprawdzana jest opcjonalna flaga \texttt{-h} (aktywująca tryb czytelny dla człowieka poprzez przesunięcie wskaźników argumentów \texttt{argc--}, \texttt{argv++}). Następnie wywoływany jest moduł inicjalizacyjny \texttt{init()}, który weryfikuje istnienie i integralność pliku bazy lub tworzy go od zera. Dopiero po pomyślnej walidacji dyskowej następuje przekazanie sterowania do właściwego modułu realizującego konkretne polecenie (np. \texttt{create\_table}, \texttt{insert\_into}, \texttt{select}).
+
+    \subsection{Wspólne wzorce implementacyjne i zarządzanie zasobami}
+    W celu zachowania spójności i niezawodności kodu w całym projekcie wdrożono uniwersalne reguły programistyczne, które są wspólne dla wszystkich modułów i nie są powielane w opisach poszczególnych komend:
+    \begin{itemize}[leftmargin=1.5em]
+    \item \textbf{Deterministyczne zwalnianie zasobów (\textit{single exit point}):} Wobec braku mechanizmów automatycznego zarządzania zasobami (RAII) w języku C, funkcje operujące na plikach i pamięci stosują jednolity wzorzec pojedynczego punktu wyjścia z etykietą \texttt{cleanup}. Zmienna reprezentująca kod błędu (\texttt{status}) jest domyślnie ustawiana na wartość niezerową (\texttt{status = 1}), co gwarantuje bezpieczne zwolnienie otwartych deskryptorów \texttt{FILE*} oraz buforów przed powrotem z funkcji.
+    \item \textbf{Niezmienne odwzorowanie binarne struktur (\texttt{stdint.h} i upakowanie):} Wszelkie struktury utrwalane w pliku dyskowym korzystają wyłącznie ze ścisłych typów całkowitych o gwarantowanej szerokości (\texttt{uint16\_t}, \texttt{uint32\_t}, \texttt{uint64\_t}) oraz dyrektyw upakowania bajtowego (\texttt{\#pragma pack(push, 1)}), co zapobiega powstawaniu paddingu kompilatora i zapewnia pełną przenośność pliku między różnymi architekturami.
+    \item \textbf{Stałopozycyjny format ładunku rekordu (\textit{fixed-width storage}):} Każdy typ danych posiada z góry zdefiniowany, niezmienny rozmiar w bajtach: liczby całkowite i klucze autoinkrementowane zajmują 4 bajty (\texttt{sizeof(int32\_t)} / \texttt{sizeof(uint32\_t)}), liczby zmiennoprzecinkowe 4 bajty (\texttt{sizeof(float)}), a łańcuchy znaków stałe 32 bajty (\texttt{size = 32}). W konsekwencji każdy rekord w obrębie danej tabeli ma identyczny rozmiar ładunku (\texttt{payload\_size}), co umożliwia bezpośrednie modyfikacje w miejscu (\textit{in-place updates}) bez konieczności kosztownej relokacji wierszy na dysku.
+    \item \textbf{Matematycznie ścisła ewaluacja warunków i porównania float:} W module sprawdzania warunków (\texttt{check\_conditions.c}) porównywanie liczb zmiennoprzecinkowych zaimplementowano z wykorzystaniem precyzji maszynowej $\varepsilon = 10^{-4}$ (\texttt{fabsf(rec\_val - cond->float\_val) <= eps}), co zapobiega błędom zaokrągleń cechującym reprezentację IEEE-754. Z kolei operator tyldy (\texttt{\~{}}) realizuje wyszukiwanie podciągów w polach tekstowych za pomocą funkcji \texttt{strstr}.
+    \item \textbf{Bezpieczeństwo operacji I/O:} Do otwierania plików wykorzystywana jest funkcja \texttt{fopen\_s}, eliminująca ryzyka związane z niepoprawnym przekazywaniem wskaźników deskryptorów.
+    \end{itemize}
+
+    \newpage
+
+% ==============================================================================
+% SEKCJA 2: MODUŁY I FUNKCJONALNOŚCI (PER FEATURE)
+% ==============================================================================
+    \section{Implementacja modułów funkcjonalnych}
+
+    Poniższe podrozdziały stanowią szczegółową analizę techniczną poszczególnych modułów silnika. Każdy moduł omawiany jest blok po bloku w ujęciu punktowym, skupiając się wyłącznie na unikalnych założeniach architektonicznych danej funkcjonalności oraz jej bezpośredniej realizacji w kodzie źródłowym języka C.
+
+% ------------------------------------------------------------------------------
+% 2.1 INIT.C
+% ------------------------------------------------------------------------------
+    \subsection{Moduł inicjalizacji i weryfikacji bazy danych (\texttt{init.c})}
+
+    Moduł inicjalizacyjny odpowiada za fizyczne przygotowanie środowiska plikowego przed wykonaniem jakiejkolwiek operacji bazodanowej oraz stanowi pierwszą barierę ochronną przed uszkodzeniem plików lub próbą przetworzenia niekompatybilnych danych.
+
+    \begin{itemize}[leftmargin=1.5em, itemsep=1.3em]
+
+        % KROPKA 1
+        \item \textbf{Bezinwazyjna detekcja istnienia bazy danych:}
+        Kluczowym założeniem architektonicznym jest rozróżnienie sytuacji podpięcia istniejącej bazy od konieczności utworzenia nowego pliku. Próba otwarcia pliku od razu w trybie tworzenia (\texttt{"wb+"}) skutkowałaby natychmiastowym i nieodwracalnym skasowaniem danych użytkownika (obcięciem pliku do zera bajtów). Z tego względu silnik wykonuje w pierwszej kolejności próbę otwarcia w binarnym trybie aktualizacji \texttt{"rb+"} (odczyt i zapis z zachowaniem istniejącej zawartości). Dopiero niepowodzenie tej próby jednoznacznie wskazuje na brak pliku na dysku i inicjuje bezpieczną ścieżkę utworzenia nowej bazy:
+        \begin{lstlisting}[language=C]
+	fopen_s(&db_file, db_filename, "rb+");
+
+	if (!db_file)
+	{
+		fopen_s(&db_file, db_filename, "wb+");
+		if (!db_file)
+		{
+			fprintf(stderr, "Blad: Nie mozna utworzyc ani otworzyc pliku bazy '%s'!\n", db_filename);
+			goto cleanup;
+		}
+        /* ... formatowanie nowej bazy danych ... */
+    }
+    else
+    {
+        /* ... weryfikacja naglowka istniejacej bazy danych ... */
+    }
+        \end{lstlisting}
+        Dzięki takiemu rozgałęzieniu silnik chroni przed utratą danych, a jednocześnie automatyzuje tworzenie nowego środowiska przy pierwszym uruchomieniu polecenia bez konieczności wywoływania osobnej komendy instalacyjnej.
+
+        % KROPKA 2
+        \item \textbf{Generowanie i utrwalenie nagłówka nowej bazy (\texttt{DBHeader}):}
+        Nowo utworzony plik musi natychmiast otrzymać spójny nagłówek opisujący stan formatu bazy. Aby wyeliminować ryzyko wycieku niezinicjalizowanych danych ze stosu lub pamięci RAM na dysk, cała struktura \texttt{DBHeader} jest zerowana funkcją \texttt{memset}. Następnie wpisywane są bazowe metadane:
+        \begin{itemize}
+            \item Sygnatura magiczna \texttt{DB\_MAGIC} o wartości \texttt{0x656E69676E456244ULL} (w porządku bajtów little-endian reprezentująca ciąg znaków ASCII \texttt{"DbEngine"}).
+            \item Wersja formatu binarnego (\texttt{version = 1}), umożliwiająca przyszłe migracje schematu.
+            \item Początkowy licznik zarejestrowanych tabel ustawiony na \texttt{0}.
+        \end{itemize}
+        Zapis nagłówka zostaje natychmiast zrzucony z buforów systemowych na nośnik fizyczny za pomocą \texttt{fflush}:
+        \begin{lstlisting}[language=C]
+		DBHeader header;
+		memset(&header, 0, sizeof(DBHeader));
+		header.magic = DB_MAGIC;
+		header.version = 1;
+		header.table_count = 0;
+
+		if (fwrite(&header, sizeof(DBHeader), 1, db_file) != 1)
+		{
+			fprintf(stderr, "Blad: Zapis naglowka bazy danych do pliku '%s' nie powiodl sie!\n", db_filename);
+			goto cleanup;
+		}
+
+		fflush(db_file);
+		if (human_readable)
+		{
+			printf("\nInicjalizacja nowej bazy danych: %s\n\n", db_filename);
+		}
+        \end{lstlisting}
+        Wywołanie \texttt{fflush} gwarantuje integralność operacji na poziomie systemu plików – plik nie pozostanie w stanie pustym lub uszkodzonym w razie nagłego wyłączenia zasilania lub błędu procesu.
+
+        % KROPKA 3
+        \item \textbf{Weryfikacja tożsamości i integralności istniejącego pliku:}
+        Gdy plik bazy danych został pomyślnie otwarty w trybie \texttt{"rb+"}, silnik nie może bezkrytycznie zaufać, że wskazana ścieżka rzeczywiście prowadzi do pliku utworzonego przez ten system. Użytkownik mógł wskazać dowolny inny plik binarny lub dokument tekstowy. Z tego powodu silnik natychmiast odczytuje zerowy blok pliku i waliduje sygnaturę \texttt{DB\_MAGIC}:
+        \begin{lstlisting}[language=C]
+	else
+	{
+		DBHeader header;
+		if (fread(&header, sizeof(DBHeader), 1, db_file) != 1 || header.magic != DB_MAGIC)
+		{
+			fprintf(stderr, "Blad: Wybrany plik '%s' nie jest poprawnym plikiem bazy danych!\n", db_filename);
+			goto cleanup;
+		}
+	}
+        \end{lstlisting}
+        Sprawdzenie \texttt{fread(...) != 1} natychmiast wykrywa pliki obcięte lub o zerowym rozmiarze, natomiast sprawdzenie \texttt{header.magic != DB\_MAGIC} chroni przed błędną interpretacją obcych bajtów jako definicji tabel i offsetów rekordów. Zabezpiecza to silnik przed błędami naruszenia ochrony pamięci w kolejnych fazach wykonania programu.
+
+    \end{itemize}
+
+% ------------------------------------------------------------------------------
+% 2.2 CREATE_TABLE.C
+% ------------------------------------------------------------------------------
+    \subsection{Moduł tworzenia tabel (\texttt{create\_table.c})}
+
+    Moduł ten realizuje operacje języka definiowania danych (DDL) w zakresie tworzenia nowych relacji w bazie danych. Odpowiada za sparsowanie tekstowej deklaracji schematu kolumn, weryfikację reguł integralności modelu relacyjnego oraz zaktualizowanie katalogu tabel w binarnym nagłówku pliku.
+
+    \begin{itemize}[leftmargin=1.5em, itemsep=1.3em]
+
+        % KROPKA 1
+        \item \textbf{Walidacja wejściowa i narzucenie ograniczeń schematu:}
+        Plik bazy operuje na strukturach o stałych rozmiarach buforów, co wymusza rygorystyczne sprawdzanie limitów długości identyfikatorów przed podjęciem operacji na pamięci. Silnik weryfikuje poprawność liczby argumentów CLI, długość nazwy tabeli względem limitu \texttt{MAX\_TABLE\_NAME} (32 bajty wraz z terminatorem null) oraz długość całego łańcucha definicji schematu:
+        \begin{lstlisting}[language=C]
+	if (argc != 5)
+	{
+		fprintf(stderr, "Blad: Niepoprawna liczba argumentow!\n");
+		print_help(argv[2]);
+		goto cleanup;
+	}
+
+	const char* db_filename = argv[1];
+	const char* table_name = argv[3];
+
+	if (strlen(table_name) >= MAX_TABLE_NAME)
+	{
+		fprintf(stderr, "Blad: Nazwa tabeli '%s' jest za dluga (max %d znakow)!\n", table_name, MAX_TABLE_NAME - 1);
+		goto cleanup;
+	}
+
+	if (strlen(argv[4]) >= 256)
+	{
+		fprintf(stderr, "Blad: Definicja schematu kolumn jest za dluga (max 255 znakow)!\n");
+		goto cleanup;
+	}
+
+	char table_schema[256];
+	strncpy_s(table_schema, sizeof(table_schema), argv[4], _TRUNCATE);
+        \end{lstlisting}
+        Użycie bezpiecznego kopiowania \texttt{strncpy\_s} z flagą \texttt{\_TRUNCATE} gwarantuje niezmienną obecność znaku końca linii oraz zapobiega potencjalnym atakom typu \textit{buffer overflow}.
+
+        % KROPKA 2
+        \item \textbf{Dwuetapowe tokenizowanie i walidacja składniowa kolumn:}
+        Definicja tabeli przekazywana jest w formacie \texttt{pole1:typ,pole2:typ}. Ponieważ funkcja standardowa \texttt{strtok} modyfikuje łańcuch globalnie i nie pozwala na zagnieżdżone parsowanie, silnik wykorzystuje bezpieczny i wielobieżny wariant \texttt{strtok\_s} ze wskaźnikami kontekstowymi (\texttt{field\_context} oraz \texttt{type\_context}). Pierwszy poziom tokenizacji rozbija ciąg przecinkami na definicje pól, natomiast drugi rozdziela nazwę kolumny od jej typu dwukropkiem:
+        \begin{lstlisting}[language=C]
+	char field_separator[] = ",";
+	char* field_context = NULL;
+	char* field = strtok_s(table_schema, field_separator, &field_context);
+
+	while (field != NULL)
+	{
+		if (column_count >= MAX_COLUMNS)
+		{
+			fprintf(stderr, "Blad: Przekroczono maksymalna liczbe kolumn (%d)!\n", MAX_COLUMNS);
+			goto cleanup;
+		}
+
+		char type_separator[] = ":";
+		char* type_context = NULL;
+
+		char* field_name = strtok_s(field, type_separator, &type_context);
+		char* field_type = strtok_s(NULL, type_separator, &type_context);
+		char* extra = strtok_s(NULL, type_separator, &type_context);
+
+		if (!field_name || !field_type || extra != NULL)
+		{
+			fprintf(stderr, "Blad: Niepoprawny format kolumny '%s'. Oczekiwano 'nazwa:TYP'\n", field ? field : "");
+			goto cleanup;
+		}
+        \end{lstlisting}
+        Wprowadzenie weryfikacji \texttt{extra != NULL} pozwala na wykrycie błędów składniowych, np. podwójnych dwukropków w deklaracji kolumny. Sprawdzana jest również sztywna granica maksymalnej liczby kolumn w tabeli (\texttt{MAX\_COLUMNS = 8}).
+
+        % KROPKA 3
+        \item \textbf{Weryfikacja unikalności identyfikatorów kolumn w tabeli:}
+        Relacyjny model danych wymaga, aby każda kolumna w obrębie jednej tabeli posiadała unikalną nazwę. W celu eliminacji konfliktów przy późniejszym rzutowaniu danych w zapytaniach \texttt{SELECT} lub \texttt{UPDATE}, silnik przed zarejestrowaniem nowej kolumny przeszukuje dotychczas sparsowaną listę pól:
+        \begin{lstlisting}[language=C]
+		if (strlen(field_name) >= MAX_COL_NAME)
+		{
+			fprintf(stderr, "Blad: Nazwa kolumny '%s' jest za dluga (max %d znakow)!\n", field_name, MAX_COL_NAME - 1);
+			goto cleanup;
+		}
+
+		for (uint16_t i = 0; i < column_count; i++)
+		{
+			if (_stricmp(columns[i].name, field_name) == 0)
+			{
+				fprintf(stderr, "Blad: Zduplikowana nazwa kolumny '%s'!\n", field_name);
+				goto cleanup;
+			}
+		}
+        \end{lstlisting}
+        Porównanie \texttt{\_stricmp} ignoruje wielkość liter, co zapewnia odporność na kolizje nazw (np. \texttt{ID} vs \texttt{id}).
+
+        % KROPKA 4
+        \item \textbf{Mapowanie typów danych i reguła unikalności klucza \texttt{INT\_AUTO\_INC}:}
+        Dla każdej zatwierdzonej kolumny silnik mapuje łańcuch tekstowy na wewnętrzną wartość wyliczeniową \texttt{DataType} oraz przypisuje jej stały rozmiar bajtowy na dysku (\texttt{size}). Kluczową regułą architektoniczną jest obsługa automatycznie inkrementowanego identyfikatora: tabela może posiadać maksymalnie jedną kolumnę typu \texttt{INT\_AUTO\_INC}, pełniącą rolę unikalnego klucza głównego:
+        \begin{lstlisting}[language=C]
+		Column* col = &columns[column_count];
+		memset(col, 0, sizeof(Column));
+		strncpy_s(col->name, MAX_COL_NAME, field_name, _TRUNCATE);
+
+		if (_stricmp(field_type, "INT_AUTO_INC") == 0)
+		{
+			col->type = TYPE_INT_AUTO_INC;
+			col->size = sizeof(int32_t);
+			autoincrement_field_count++;
+		}
+		else if (_stricmp(field_type, "INT") == 0)
+		{
+			col->type = TYPE_INT;
+			col->size = sizeof(int32_t);
+		}
+		else if (_stricmp(field_type, "FLOAT") == 0)
+		{
+			col->type = TYPE_FLOAT;
+			col->size = sizeof(float);
+		}
+		else if (_stricmp(field_type, "STRING") == 0)
+		{
+			col->type = TYPE_STRING;
+			col->size = 32;
+		}
+		else
+		{
+			fprintf(stderr, "Blad: Nieznany typ danych '%s' dla kolumny '%s'!\n", field_type, field_name);
+			goto cleanup;
+		}
+        \end{lstlisting}
+        Po zakończeniu pętli parsowania następuje ostateczna walidacja integralności:
+        \begin{lstlisting}[language=C]
+	if (autoincrement_field_count > 1)
+	{
+		fprintf(stderr, "Blad: Dozwolone max jedno pole typu INT_AUTO_INC!\n");
+		goto cleanup;
+	}
+
+	if (column_count == 0)
+	{
+		fprintf(stderr, "Blad: Schemat tabeli nie moze byc pusty!\n");
+		goto cleanup;
+	}
+        \end{lstlisting}
+        Dzięki temu silnik wyklucza tabele bezkolumnowe oraz tabele ze sprzecznymi sekwencjami identyfikatorów.
+
+        % KROPKA 5
+        \item \textbf{Weryfikacja integralności katalogu tabel w nagłówku bazy:}
+        Przed zarejestrowaniem nowej relacji konieczne jest sprawdzenie bieżącego stanu nagłówka binarnego. Silnik weryfikuje, czy baza danych nie osiągnęła limitu zarejestrowanych tabel (\texttt{MAX\_TABLES = 16}) oraz czy tabela o wskazanej nazwie nie została już wcześniej utworzona:
+        \begin{lstlisting}[language=C]
+	if (header.table_count >= MAX_TABLES)
+	{
+		fprintf(stderr, "Blad: Osiagnieto maksymalna liczbe tabel (%d) w bazie!\n", MAX_TABLES);
+		goto cleanup;
+	}
+
+	for (uint32_t i = 0; i < header.table_count; i++)
+	{
+		if (_stricmp(header.tables[i].name, table_name) == 0)
+		{
+			fprintf(stderr, "Blad: Tabela '%s' juz istnieje w bazie!\n", table_name);
+			goto cleanup;
+		}
+	}
+        \end{lstlisting}
+        Zapobiega to przypadkowemu nadpisaniu schematu i utracie dowiązań do rekordów istniejącej już tabeli o tej samej nazwie.
+
+        % KROPKA 6
+        \item \textbf{Rejestracja nowej tabeli i atomowa aktualizacja nagłówka pliku:}
+        Po pomyślnej weryfikacji silnik alokuje kolejną pozycję w tablicy struktur: \texttt{header.tables[header.table\_count]}. Nowy wpis \texttt{TableEntry} zostaje wyzerowany, otrzymuje nazwę relacji, zdefiniowane kolumny oraz początkowy stan generatora klucza (\texttt{next\_autoincrement\_value} równe~\texttt{1}). Wskaźniki plikowe \texttt{first\_record\_offset} oraz \texttt{last\_record\_offset} pozostają równe~\texttt{0}, co oznacza pustą tabelę. Następnie cały nagłówek zostaje zapisany na początku pliku binarnego:
+        \begin{lstlisting}[language=C]
+	TableEntry* new_table = &header.tables[header.table_count];
+	memset(new_table, 0, sizeof(TableEntry));
+	strncpy_s(new_table->name, MAX_TABLE_NAME, table_name, _TRUNCATE);
+	new_table->column_count = column_count;
+	new_table->next_autoincrement_value = 1;
+
+	for (uint16_t i = 0; i < column_count; i++)
+	{
+		new_table->columns[i] = columns[i];
+	}
+
+	header.table_count++;
+
+	fseek(db_file, 0, SEEK_SET);
+	if (fwrite(&header, sizeof(DBHeader), 1, db_file) != 1)
+	{
+		fprintf(stderr, "Blad: Zapis naglowka bazy danych do pliku '%s' nie powiodl sie!\n", db_filename);
+		goto cleanup;
+	}
+
+	fflush(db_file);
+        \end{lstlisting}
+        Wywołanie \texttt{fseek(db\_file, 0, SEEK\_SET)} w połączeniu z \texttt{fwrite} oraz \texttt{fflush} gwarantuje natychmiastowe i atomowe utrwalenie zaktualizowanego katalogu tabel na dysku, dzięki czemu nowa relacja staje się od razu dostępna dla operacji \texttt{INSERT} oraz \texttt{SELECT}.
+
+    \end{itemize}
+
+% ------------------------------------------------------------------------------
+% 2.3 DROP_TABLE.C
+% ------------------------------------------------------------------------------
+    \subsection{Moduł usuwania tabel (\texttt{drop\_table.c})}
+
+    Moduł ten implementuje operację DDL usunięcia relacji ze schematu bazy danych. W architekturze opartej na pliku binarnym usunięcie tabeli wymaga nie tylko wykreślenia jej z katalogu w nagłówku, lecz również natychmiastowego unieważnienia powiązanych z nią rekordów.
+
+    \begin{itemize}[leftmargin=1.5em, itemsep=1.3em]
+
+        % KROPKA 1
+        \item \textbf{Wyszukiwanie i walidacja obecności tabeli w katalogu bazy:}
+        Po odczytaniu nagłówka \texttt{DBHeader} silnik iteruje po tablicy metadanych \texttt{tables}, porównując nazwy za pomocą \texttt{\_stricmp}. Zwrócenie błędu w przypadku braku relacji chroni przed modyfikacją nagłówka przy błędnych poleceniach użytkownika:
+        \begin{lstlisting}[language=C]
+	int table_index = -1;
+	for (uint32_t i = 0; i < header.table_count; i++)
+	{
+		if (_stricmp(header.tables[i].name, table_name) == 0)
+		{
+			table_index = (int)i;
+			break;
+		}
+	}
+
+	if (table_index == -1)
+	{
+		fprintf(stderr, "Blad: Tabela '%s' nie istnieje w bazie!\n", table_name);
+		goto cleanup;
+	}
+        \end{lstlisting}
+        Pobrany indeks \texttt{table\_index} jednoznacznie identyfikuje usuwaną pozycję w tablicy tabel.
+
+        % KROPKA 2
+        \item \textbf{Kaskadowe logiczne unieważnienie łańcucha rekordów tabeli:}
+        Zamiast pozostawiać osierocone rekordy w przestrzeni pliku, silnik przechodzi wskaźnikami listy wiązanej od \texttt{first\_record\_offset} aż do końca tabeli. Dla każdego węzła odczytywany jest nagłówek \texttt{RecordHeader}, ustawiana flaga \texttt{is\_deleted = 1} (tzw. \textit{tombstone}) i natychmiast nadpisywana na dysku:
+        \begin{lstlisting}[language=C]
+	TableEntry* target_table = &header.tables[table_index];
+
+	uint32_t current_offset = target_table->first_record_offset;
+	while (current_offset != 0)
+	{
+		fseek(db_file, current_offset, SEEK_SET);
+
+		RecordHeader rec_header;
+		if (fread(&rec_header, sizeof(RecordHeader), 1, db_file) != 1)
+		{
+			break;
+		}
+
+		rec_header.is_deleted = 1;
+
+		fseek(db_file, current_offset, SEEK_SET);
+		fwrite(&rec_header, sizeof(RecordHeader), 1, db_file);
+
+		current_offset = rec_header.next_record_offset;
+	}
+        \end{lstlisting}
+        Dzięki oznaczeniu rekordów jako usuniętych, moduł kompaktowania (\texttt{vacuum}) będzie mógł w przyszłości w pełni odzyskać zajmowane przez nie miejsce na dysku.
+
+        % KROPKA 3
+        \item \textbf{Kompaktowanie katalogu tabel i atomowa aktualizacja nagłówka:}
+        Usunięcie elementu ze środka tablicy wymaga przesunięcia kolejnych struktur w lewo, aby zachować ciągłość indeksów tabel w tablicy \texttt{tables}. Ostatni zwolniony slot jest zerowany funkcją \texttt{memset}, licznik \texttt{table\_count} jest dekrementowany, a cały nagłówek zostaje zapisany na początku pliku:
+        \begin{lstlisting}[language=C]
+	for (uint32_t i = (uint32_t)table_index; i < header.table_count - 1; i++)
+	{
+		header.tables[i] = header.tables[i + 1];
+	}
+
+	memset(&header.tables[header.table_count - 1], 0, sizeof(TableEntry));
+	header.table_count--;
+
+	fseek(db_file, 0, SEEK_SET);
+	if (fwrite(&header, sizeof(DBHeader), 1, db_file) != 1)
+	{
+		fprintf(stderr, "Blad: Zapis naglowka bazy danych nie powiodl sie!\n");
+		goto cleanup;
+	}
+
+	fflush(db_file);
+        \end{lstlisting}
+        Operacja ta gwarantuje natychmiastową spójność katalogu bazy przy zerowym ryzyku pozostawienia niespójnych struktur pośrednich.
+
+    \end{itemize}
+
+% ------------------------------------------------------------------------------
+% 2.4 SHOW_TABLES.C
+% ------------------------------------------------------------------------------
+    \subsection{Moduł inspekcji katalogu bazy danych (\texttt{show\_tables.c})}
+
+    Moduł odpowiada za prezentację metadanych bazy danych: listy zarejestrowanych tabel, liczby rekordów, schematu kolumn oraz typów danych. Stanowi podstawowe narzędzie inspekcyjne dla administratora i użytkownika.
+
+    \begin{itemize}[leftmargin=1.5em, itemsep=1.3em]
+
+        % KROPKA 1
+        \item \textbf{Bezinwazyjny dostęp w trybie tylko do odczytu (\texttt{"rb"}):}
+        W przeciwieństwie do modułów modyfikujących bazę, inspekcja schematu otwiera plik wyłącznie z uprawnieniem odczytu. Gwarantuje to bezpieczeństwo danych i możliwość równoległego przeglądania schematu nawet w przypadku plików o ograniczonych uprawnieniach zapisu:
+        \begin{lstlisting}[language=C]
+	fopen_s(&db_file, db_filename, "rb");
+	if (!db_file)
+	{
+		fprintf(stderr, "Blad: Nie mozna otworzyc pliku bazy '%s'!\n", db_filename);
+		goto cleanup;
+	}
+
+	DBHeader header;
+	if (fread(&header, sizeof(DBHeader), 1, db_file) != 1 || header.magic != DB_MAGIC)
+	{
+		fprintf(stderr, "Blad: Wybrany plik '%s' nie jest poprawnym plikiem bazy danych!\n", db_filename);
+		goto cleanup;
+	}
+        \end{lstlisting}
+        Odczytanie nagłówka \texttt{DBHeader} dostarcza wszystkich niezbędnych informacji o strukturze tabel bez konieczności skanowania obszaru rekordów.
+
+        % KROPKA 2
+        \item \textbf{Dwuwariantowe formatowanie wyników (czytelne vs. maszynowe):}
+        Architektura interfejsu CLI przewiduje dwa tryby wyjściowe kontrolowane flagą \texttt{human\_readable}. W trybie czytelnym generowane jest tabelaryczne zestawienie kolumn i ich typów ze stałym wyrównaniem szerokości (\texttt{\%-15s}). W trybie surowym generowany jest zwięzły format jednoliniowy po przecinku, idealny do przetwarzania w potokach skryptów uniksowych/PowerShell:
+        \begin{lstlisting}[language=C]
+	if (human_readable)
+	{
+		printf("\n--- Tabele (Liczba tabel: %u) ---\n", header.table_count);
+		for (uint32_t i = 0; i < header.table_count; i++)
+		{
+			printf("\n-- Tabela: %s (Kolumn: %u, Rekordow: %u) --\n", 
+				header.tables[i].name, header.tables[i].column_count, header.tables[i].record_count);
+
+			printf("%-8s", "Pola: ");
+			for (uint16_t j = 0; j < header.tables[i].column_count; j++)
+				printf("%-15s", header.tables[i].columns[j].name);
+			printf("\n");
+
+			printf("%-8s", "Typy: ");
+			for (uint16_t j = 0; j < header.tables[i].column_count; j++)
+				printf("%-15s", data_type_to_string(header.tables[i].columns[j].type));
+			printf("\n");
+		}
+	}
+	else
+	{
+		for (uint32_t i = 0; i < header.table_count; i++)
+		{
+			printf("%s", header.tables[i].name);
+			for (uint16_t j = 0; j < header.tables[i].column_count; j++)
+				printf(",%s:%s", header.tables[i].columns[j].name, data_type_to_string(header.tables[i].columns[j].type));
+			printf("\n");
+		}
+	}
+        \end{lstlisting}
+        Funkcja pomocnicza \texttt{data\_type\_to\_string()} tłumaczy wewnętrzne identyfikatory enum na czytelne nazwy tekstowe (\texttt{INT}, \texttt{INT\_AUTO\_INC}, \texttt{FLOAT}, \texttt{STRING}).
+
+    \end{itemize}
+
+% ------------------------------------------------------------------------------
+% 2.5 INSERT_INTO.C
+% ------------------------------------------------------------------------------
+    \subsection{Moduł wstawiania rekordów (\texttt{insert\_into.c})}
+
+    Moduł wstawiania danych odpowiada za przyjmowanie wartości z wiersza poleceń, ich ścisłą walidację typologiczną, wyznaczenie identyfikatorów autoinkrementacji, serializację ładunku binarnego oraz dołączenie rekordu do jednokierunkowej listy powiązań tabeli na dysku.
+
+    \begin{itemize}[leftmargin=1.5em, itemsep=1.3em]
+
+        % KROPKA 1
+        \item \textbf{Dynamiczna alokacja buforów ładunku dla wstawiania wielowierszowego:}
+        Silnik obsługuje jednoczesne wstawianie wielu rekordów w jednym wywołaniu (\texttt{argc - 4}). Przed przystąpieniem do operacji wejścia-wyjścia program oblicza sumaryczny rozmiar ładunku pojedynczego rekordu na podstawie schematu kolumn (\texttt{total\_payload\_size}) i przygotowuje tablicę buforów pamięciowych:
+        \begin{lstlisting}[language=C]
+	uint32_t total_payload_size = 0;
+	for (uint16_t i = 0; i < target_table->column_count; i++)
+	{
+		total_payload_size += target_table->columns[i].size;
+	}
+
+	int records_count_to_insert = argc - 4;
+	payload_buffers = (char**)calloc(records_count_to_insert, sizeof(char*));
+
+	for (int i = 0; i < records_count_to_insert; i++)
+	{
+		payload_buffers[i] = (char*)calloc(1, total_payload_size);
+		allocated_payload_count++;
+        /* ... parsowanie i walidacja wartosci ... */
+    }
+        \end{lstlisting}
+        Alokacja dynamiczna w RAM chroni przed wykonywaniem częściowych zapisów na dysk w razie wystąpienia błędu w którymkolwiek z kolejnych wierszy wejściowych.
+
+        % KROPKA 2
+        \item \textbf{Walidacja typologiczna i obsługa generatora autoinkrementacji:}
+        Każda wartość z podanego wiersza jest tokenizowana przecinkami i poddawana rygorystycznemu rzutowaniu. Dla pola \texttt{INT\_AUTO\_INC} symbol \texttt{\_} powoduje automatyczne przypisanie kolejnej wartości z licznika tabeli, a podanie wartości jawnej wymusza weryfikację monotoniczności i aktualizuje generator:
+        \begin{lstlisting}[language=C]
+			if (col->type == TYPE_INT_AUTO_INC)
+			{
+				int32_t val;
+				if (_stricmp(val_token, "_") == 0)
+				{
+					val = target_table->next_autoincrement_value++;
+				}
+				else if (!is_valid_int(val_token, &val))
+				{
+					fprintf(stderr, "Blad: Niepoprawny typ! Podano '%s' do kolumny typu %s.\n", val_token, col_type_str);
+					goto cleanup;
+				}
+				else if (val <= 0 || (uint32_t)val < target_table->next_autoincrement_value)
+				{
+					fprintf(stderr, "Blad: Nie mozna podac mniejszej wartosci niz biezacy licznik.\n");
+					goto cleanup;
+				}
+				else
+				{
+					target_table->next_autoincrement_value = (uint32_t)val + 1;
+				}
+				uint32_t uval = (uint32_t)val;
+				memcpy(field_ptr, &uval, sizeof(uint32_t));
+			}
+        \end{lstlisting}
+        Dla pozostałych typów wywoływane są funkcje walidujące \texttt{is\_valid\_int()} oraz \texttt{is\_valid\_float()}, a łańcuchy znaków są kopiowane bezpiecznie z obcięciem do rozmiaru kolumny.
+
+        % KROPKA 3
+        \item \textbf{Fizyczny zapis rekordu na końcu pliku i wiązanie wskaźników listy:}
+        Nowy rekord jest dopisywany na fizycznym końcu pliku (\texttt{fseek(db\_file, 0, SEEK\_END)}), a jego offset pobierany jest przez \texttt{ftell}. Kluczowym elementem architektury jest zaktualizowanie wskaźnika \texttt{next\_record\_offset} w nagłówku dotychczasowego ostatniego rekordu tabeli, co podtrzymuje integralność jednokierunkowej listy powiązań:
+        \begin{lstlisting}[language=C]
+	for (int i = 0; i < records_count_to_insert; i++)
+	{
+		fseek(db_file, 0, SEEK_END);
+		uint32_t new_record_offset = (uint32_t)ftell(db_file);
+
+		RecordHeader rec_header = {
+			.is_deleted = 0,
+			.next_record_offset = 0,
+			.payload_size = total_payload_size
+		};
+
+		fwrite(&rec_header, sizeof(RecordHeader), 1, db_file);
+		fwrite(payload_buffers[i], total_payload_size, 1, db_file);
+
+		if (target_table->record_count == 0)
+		{
+			target_table->first_record_offset = new_record_offset;
+		}
+		else
+		{
+			long next_ptr_pos = (long)target_table->last_record_offset + offsetof(RecordHeader, next_record_offset);
+			fseek(db_file, next_ptr_pos, SEEK_SET);
+			fwrite(&new_record_offset, sizeof(uint32_t), 1, db_file);
+		}
+
+		target_table->last_record_offset = new_record_offset;
+		target_table->record_count++;
+	}
+        \end{lstlisting}
+        Na koniec zaktualizowany stan tabeli w nagłówku bazy (\texttt{DBHeader}) zostaje utrwalony na dysku.
+
+    \end{itemize}
+
+% ------------------------------------------------------------------------------
+% 2.6 DELETE_FROM.C
+% ------------------------------------------------------------------------------
+    \subsection{Moduł usuwania rekordów (\texttt{delete\_from.c})}
+
+    Moduł ten realizuje operację usuwania rekordów spełniających określone kryteria logiczne. W celu zapewnienia wysokiej wydajności operacji oraz uniknięcia kosztownej defragmentacji pliku przy każdym usunięciu, silnik stosuje mechanizm usuwania logicznego (\textit{soft-delete}).
+
+    \begin{itemize}[leftmargin=1.5em, itemsep=1.3em]
+
+        % KROPKA 1
+        \item \textbf{Parsowanie warunków filtrowania i kalkulacja przesunięć kolumn:}
+        Przed rozpoczęciem skanowania tabeli silnik wylicza tablicę przesunięć bajtowych poszczególnych kolumn w ładunku rekordu (\texttt{column\_offsets}). Następnie moduł pomocniczy \texttt{parse\_conditions()} przetwarza łańcuch warunków (np.~\texttt{where:wiek>18,imie=Jan}) na tablicę struktur \texttt{Condition}:
+        \begin{lstlisting}[language=C]
+	uint32_t column_offsets[MAX_COLUMNS];
+	uint32_t item_payload_size = 0;
+	for (uint16_t i = 0; i < target_table->column_count; i++)
+	{
+		column_offsets[i] = item_payload_size;
+		item_payload_size += target_table->columns[i].size;
+	}
+
+	int conditions_count = 0;
+	if (parse_conditions(conditions_str, &conditions, &conditions_count, target_table, column_offsets) != 0)
+	{
+		goto cleanup;
+	}
+        \end{lstlisting}
+        Struktury te przechowują wskaźnik do właściwej kolumny, jej offset w rekordzie, typ operatora logicznego (\texttt{=}, \texttt{!}, \texttt{>}, \texttt{<}, \texttt{\~{}}) oraz skonwertowaną wartość odniesienia.
+
+        % KROPKA 2
+        \item \textbf{Dwuetapowa detekcja rekordów i akumulacja offsetów dyskowych:}
+        Silnik sekwencyjnie przegląda listę powiązań tabeli. Aby uniknąć natychmiastowych modyfikacji pliku w trakcie iteracji, rekordy spełniające warunki są najpierw identyfikowane funkcją \texttt{check\_conditions()}, a ich fizyczne przesunięcia bajtowe trafiają do dynamicznie rozszerzanej tablicy \texttt{offsets\_to\_delete}:
+        \begin{lstlisting}[language=C]
+	while (current_offset != 0)
+	{
+		fseek(db_file, current_offset, SEEK_SET);
+
+		RecordHeader rec_header;
+		fread(&rec_header, sizeof(RecordHeader), 1, db_file);
+		fread(item_buffer, item_payload_size, 1, db_file);
+
+		if (!rec_header.is_deleted && check_conditions(conditions_count, conditions, item_buffer))
+		{
+			record_to_delete_count++;
+			uint32_t* temp = (uint32_t*)realloc(offsets_to_delete, record_to_delete_count * sizeof(uint32_t));
+			offsets_to_delete = temp;
+			offsets_to_delete[deleted_records_count] = current_offset;
+			deleted_records_count++;
+		}
+
+		current_offset = rec_header.next_record_offset;
+	}
+        \end{lstlisting}
+        Pominięcie rekordów oznaczonych już jako usunięte (\texttt{!rec\_header.is\_deleted}) zapobiega powtórnemu przetwarzaniu wygaszonych wpisów.
+
+        % KROPKA 3
+        \item \textbf{Punktowe utrwalenie znacznika usunięcia (\textit{tombstone}) na dysku:}
+        Fizyczna modyfikacja sprowadza się do precyzyjnego przestawienia wskaźnika pliku pod bajt flagi \texttt{is\_deleted} i zapisania wartości~\texttt{1}. Dane rekordu nie są natychmiast wymazywane, a powiązania w liście pozostają nienaruszone, co pozwala na błyskawiczne wykonanie operacji bez przebudowy struktury pliku:
+        \begin{lstlisting}[language=C]
+	for (int i = 0; i < deleted_records_count; i++)
+	{
+		uint8_t tombstone = 1;
+		fseek(db_file, offsets_to_delete[i] + offsetof(RecordHeader, is_deleted), SEEK_SET);
+		fwrite(&tombstone, sizeof(uint8_t), 1, db_file);
+	}
+
+	target_table->record_count -= deleted_records_count;
+	fseek(db_file, 0, SEEK_SET);
+	fwrite(&header, sizeof(DBHeader), 1, db_file);
+	fflush(db_file);
+        \end{lstlisting}
+        Zmniejszenie licznika \texttt{record\_count} w nagłówku bazy zapewnia natychmiastowe odzwierciedlenie liczby aktywnych wierszy w kolejnych zapytaniach.
+
+    \end{itemize}
+
+% ------------------------------------------------------------------------------
+% 2.7 UPDATE.C
+% ------------------------------------------------------------------------------
+    \subsection{Moduł modyfikacji danych (\texttt{update.c})}
+
+    Moduł ten umożliwia aktualizację wybranych kolumn w rekordach spełniających zadane warunki logiczne. Architektura zapewnia aktualizację wartości \textit{in-place} bezpośrednio w strumieniu danych na dysku, zachowując nienaruszalność kluczy unikalnych.
+
+    \begin{itemize}[leftmargin=1.5em, itemsep=1.3em]
+
+        % KROPKA 1
+        \item \textbf{Konstrukcja maski aktualizacji i ochrona klucza głównego:}
+        Wiersz aktualizacyjny przyjmuje zestaw wartości rozdzielonych przecinkami, gdzie znak \texttt{\_} oznacza pozostawienie dotychczasowej wartości kolumny. Silnik parsuje wejściowe wartości do tablicy struktur pomocniczych \texttt{UpdateValue}. Bezwzględną regułą integralności jest zakaz ręcznej edycji kolumny klucza autoinkrementowanego:
+        \begin{lstlisting}[language=C]
+		if (_stricmp(val_token, "_") != 0)
+		{
+			if (col->type == TYPE_INT_AUTO_INC)
+			{
+				fprintf(stderr, "Blad: Proba recznej zmiany identyfikatora.\n");
+				goto cleanup;
+			}
+			else if (col->type == TYPE_INT)
+			{
+				int32_t val;
+				if (!is_valid_int(val_token, &val)) goto cleanup;
+				update_values[col_idx].is_updated = true;
+				update_values[col_idx].int_val = val;
+			}
+			/* ... walidacja typow FLOAT i STRING ... */
+		}
+        \end{lstlisting}
+        Dzięki fladze \texttt{is\_updated} silnik precyzyjnie identyfikuje wyłącznie te pola, które użytkownik zamierza zmodyfikować.
+
+        % KROPKA 2
+        \item \textbf{Weryfikacja warunków i selektywne nakładanie zmian w pamięci:}
+        Silnik skanuje aktywne rekordy tabeli, wczytuje ich ładunek do bufora pamięciowego \texttt{item\_buffer} i sprawdza warunki klauzuli \texttt{where:}. Jeśli rekord kwalifikuje się do aktualizacji, nowe wartości są wstrzykiwane bezpośrednio pod obliczone wcześniej przesunięcia bajtowe kolumn:
+        \begin{lstlisting}[language=C]
+		if (!rec_header.is_deleted && check_conditions(conditions_count, conditions, item_buffer))
+		{
+			for (uint16_t c = 0; c < target_table->column_count; c++)
+			{
+				if (!update_values[c].is_updated) continue;
+
+				char* field_ptr = item_buffer + column_offsets[c];
+				Column* col = &target_table->columns[c];
+
+				if (col->type == TYPE_INT)
+					memcpy(field_ptr, &update_values[c].int_val, sizeof(int32_t));
+				else if (col->type == TYPE_FLOAT)
+					memcpy(field_ptr, &update_values[c].float_val, sizeof(float));
+				else if (col->type == TYPE_STRING)
+				{
+					memset(field_ptr, 0, col->size);
+					strncpy_s(field_ptr, col->size, update_values[c].str_val, _TRUNCATE);
+				}
+			}
+        \end{lstlisting}
+        Wywołanie \texttt{memset} przed kopiowaniem łańcucha \texttt{strncpy\_s} zapobiega pozostawaniu resztek poprzedniego, dłuższego napisu w stałym buforze rekordu (czyste dopełnienie zerami). Ponadto modyfikacja w lokalnym buforze RAM zabezpiecza przed częściowym uszkodzeniem rekordu na dysku w razie przerwania operacji.
+
+        % KROPKA 3
+        \item \textbf{Bezpośredni zapis zmodyfikowanego ładunku w pliku (\textit{in-place update}):}
+        Ponieważ rozmiar pojedynczego rekordu w tabeli jest stały (\texttt{item\_payload\_size}), silnik nie musi relokować wiersza ani przepinać wskaźników listy wiązanej. Zmodyfikowany bufor jest natychmiast zapisywany bezpośrednio pod oryginalnym offsetem ładunku na dysku:
+        \begin{lstlisting}[language=C]
+			fseek(db_file, current_offset + sizeof(RecordHeader), SEEK_SET);
+			if (fwrite(item_buffer, item_payload_size, 1, db_file) != 1)
+			{
+				fprintf(stderr, "Blad zapisu rekordu na dysku!\n");
+				goto cleanup;
+			}
+			records_modified++;
+		}
+		current_offset = rec_header.next_record_offset;
+	}
+	fflush(db_file);
+        \end{lstlisting}
+        Zastosowanie techniki \textit{in-place update} skutkuje minimalnym narzutem operacji wejścia-wyjścia i najwyższą możliwą wydajnością modyfikacji danych.
+
+    \end{itemize}
+
+% ------------------------------------------------------------------------------
+% 2.8 VACUUM.C
+% ------------------------------------------------------------------------------
+    \subsection{Moduł kompaktowania i defragmentacji bazy (\texttt{vacuum.c})}
+
+    Częste operacje usuwania w modelu \textit{soft-delete} powodują powstawanie nieużywanych bloków pamięci dyskowej. Moduł \texttt{vacuum} realizuje pełną reorganizację fizyczną pliku bazy danych, usuwając martwe rekordy, odzyskując przestrzeń dyskową oraz scalając łańcuchy relacji.
+
+    \begin{itemize}[leftmargin=1.5em, itemsep=1.3em]
+
+        % KROPKA 1
+        \item \textbf{Tworzenie pliku cieniowego (\textit{shadow file}) z automatycznym sprzątaniem:}
+        Próba kompaktowania bazy danych w miejscu niesie krytyczne ryzyko utraty danych w przypadku awarii zasilania lub błędu procesu. Z tego względu silnik tworzy niezależny plik tymczasowy o nazwie \texttt{<baza>.tmp}, do którego kopiowany jest bieżący nagłówek bazy. W razie jakiegokolwiek niepowodzenia blok \texttt{cleanup} natychmiast usuwa nieukończony plik tymczasowy za pomocą \texttt{remove(temp\_filename)}, nie pozostawiając śmieci na dysku:
+        \begin{lstlisting}[language=C]
+	sprintf_s(temp_filename, sizeof(temp_filename), "%s.tmp", db_filename);
+	fopen_s(&new_file, temp_filename, "wb+");
+
+	DBHeader new_header = old_header;
+	if (fwrite(&new_header, sizeof(DBHeader), 1, new_file) != 1)
+	{
+		fprintf(stderr, "Blad zapisu naglowka do nowego pliku!\n");
+		goto cleanup;
+	}
+        \end{lstlisting}
+        Wszystkie operacje porządkowania są wykonywane na pliku tymczasowym, co pozostawia oryginalną bazę danych w nienaruszonym stanie aż do pomyślnego zakończenia procedury.
+
+        % KROPKA 2
+        \item \textbf{Selektywne przepisywanie aktywnych rekordów i rekonstrukcja powiązań:}
+        Silnik iteruje po każdej tabeli zarejestrowanej w nagłówku i przechodzi jej oryginalny łańcuch rekordów. Rekordy z flagą \texttt{is\_deleted == 1} są bezpowrotnie pomijane. Jedynie aktywne rekordy są dopisywane do nowego pliku, a ich przesunięcia (\texttt{first\_record\_offset}, \texttt{last\_record\_offset} oraz wskaźniki \texttt{next\_record\_offset}) są przeliczane i wiązane od nowa w ciągły blok:
+        \begin{lstlisting}[language=C]
+			if (!rec_header.is_deleted)
+			{
+				fseek(new_file, 0, SEEK_END);
+				uint32_t new_rec_offset = (uint32_t)ftell(new_file);
+
+				RecordHeader new_rec_header = {
+					.is_deleted = 0,
+					.next_record_offset = 0,
+					.payload_size = rec_header.payload_size
+				};
+
+				fwrite(&new_rec_header, sizeof(RecordHeader), 1, new_file);
+				fwrite(record_payload_buffer, rec_header.payload_size, 1, new_file);
+
+				if (active_count == 0)
+					first_offset = new_rec_offset;
+				else
+				{
+					long prev_ptr = (long)prev_rec_offset + offsetof(RecordHeader, next_record_offset);
+					fseek(new_file, prev_ptr, SEEK_SET);
+					fwrite(&new_rec_offset, sizeof(uint32_t), 1, new_file);
+				}
+
+				prev_rec_offset = new_rec_offset;
+				active_count++;
+			}
+        \end{lstlisting}
+        W efekcie nowo utworzony plik zawiera wyłącznie upakowane dane bez fragmentacji wewnętrznej, a nagłówek tabeli otrzymuje zaktualizowane wartości liczników aktywnych wierszy.
+
+        % KROPKA 3
+        \item \textbf{Atomowa zamiana plików na poziomie systemu operacyjnego:}
+        Po zakończeniu przepisywania danych i utrwaleniu zaktualizowanego nagłówka w pliku tymczasowym, oba pliki zostają bezpiecznie zamknięte. Następuje usunięcie starego pliku bazy (\texttt{remove}) oraz atomowa zmiana nazwy pliku \texttt{.tmp} na nazwę docelową (\texttt{rename}):
+        \begin{lstlisting}[language=C]
+	fclose(old_file);
+	fclose(new_file);
+
+	if (remove(db_filename) != 0)
+	{
+		fprintf(stderr, "Blad: Nie udalo sie usunac starego pliku bazy danych!\n");
+		goto cleanup;
+	}
+
+	if (rename(temp_filename, db_filename) != 0)
+	{
+		fprintf(stderr, "Blad: Nie udalo sie przemianowac nowego pliku bazy!\n");
+		goto cleanup;
+	}
+        \end{lstlisting}
+        Mechanizm ten gwarantuje, że użytkownik otrzymuje zoptymalizowany plik bazy danych bez ryzyka uszkodzenia danych pośrednich.
+
+    \end{itemize}
+
+% ------------------------------------------------------------------------------
+% 2.9 SELECT_FROM.C
+% ------------------------------------------------------------------------------
+    \subsection{Moduł odpytywania, agregacji i sortowania danych (\texttt{select\_from.c})}
+
+    Moduł ten stanowi najbardziej rozbudowaną część silnika bazy danych, odpowiadając za realizację operacji języka zapytań (DQL). Integruje on projekcję kolumn, ewaluację warunków logicznych, obliczenia funkcji agregujących w czasie rzeczywistym oraz sortowanie wyników.
+
+    \begin{itemize}[leftmargin=1.5em, itemsep=1.3em]
+
+        % KROPKA 1
+        \item \textbf{Obsługa projekcji pól oraz zapytania wielokolumnowego ze znakiem \texttt{*}:}
+        Silnik interpretuje listę żądanych kolumn przekazaną przez użytkownika. W przypadku użycia symbolu gwiazdki (\texttt{*}) projekcja obejmuje wszystkie kolumny schematu. W przypadku listy jawnej każda nazwa jest mapowana na wewnętrzną strukturę \texttt{SelectField} z odpowiadającym jej offsetem w rekordzie:
+        \begin{lstlisting}[language=C]
+	if (_stricmp(requested_fields_str, "*") == 0)
+	{
+		for (int i = 0; i < target_table->column_count; i++)
+		{
+			requested_fields[i] = malloc(sizeof(SelectField));
+			strncpy_s(requested_fields[i]->name, MAX_COL_NAME, target_table->columns[i].name, _TRUNCATE);
+			requested_fields[i]->size = target_table->columns[i].size;
+			requested_fields[i]->type = target_table->columns[i].type;
+			requested_fields[i]->function_type = FunctionType_None;
+			requested_field_offsets[requested_fields_count++] = column_offsets[i];
+		}
+	}
+        \end{lstlisting}
+        Struktura ta umożliwia niezależne rzutowanie i formatowanie każdego z wyselekcjonowanych pól.
+
+        % KROPKA 2
+        \item \textbf{Obliczanie narastających funkcji agregujących (\textit{running aggregates}):}
+        Architektura silnika wspiera funkcje agregujące (\texttt{sum}, \texttt{avg}, \texttt{min}, \texttt{max}) wywoływane przed nazwą pola (np.~\texttt{avg:saldo}). Zgodnie z założeniem projektowym agregacje są wyliczane na bieżąco w trakcie strumieniowania rekordów (\textit{running totals}), a ich zaktualizowana wartość jest wypisywana dla każdego wiersza:
+        \begin{lstlisting}[language=C]
+			if (field->function_type == FunctionType_Avg)
+			{
+				float avg;
+				if (field->type == TYPE_INT)
+				{
+					int32_t val = *(int32_t*)field_ptr;
+					field->counter++;
+					field->int_temp += val;
+					avg = (float)field->int_temp / (float)field->counter;
+					printh_float(avg, human_readable);
+				}
+				else if (field->type == TYPE_FLOAT)
+				{
+					float val = *(float*)field_ptr;
+					field->counter++;
+					field->float_temp += val;
+					avg = (float)field->float_temp / (float)field->counter;
+					printh_float(avg, human_readable);
+				}
+			}
+			else if (field->function_type == FunctionType_Sum)
+			{
+				if (field->type == TYPE_INT)
+				{
+					field->int_temp += *(int32_t*)field_ptr;
+					printh_int(field->int_temp, human_readable);
+				}
+				else if (field->type == TYPE_FLOAT)
+				{
+					field->float_temp += *(float*)field_ptr;
+					printh_float(field->float_temp, human_readable);
+				}
+			}
+        \end{lstlisting}
+        Taki model eliminuje konieczność buforowania całego zbioru wynikowego przed obliczeniem statystyk i pozwala na przetwarzanie zbiorów o dowolnym rozmiarze.
+
+        % KROPKA 3
+        \item \textbf{Mechanizm sortowania z komparatorem rekordów (\texttt{order:}, \texttt{order-desc:} oraz \texttt{qsort}):}
+        Kierunek i pole sortowania są definiowane w zapytaniu za pomocą prefiksu \texttt{order:<pole>} (sortowanie rosnące) bądź \texttt{order-desc:<pole>} (sortowanie malejące). Silnik wykrywa rodzaj klauzuli i ustawia flagę \texttt{order\_desc}, po czym jednokrotnym wywołaniem \texttt{strtok\_s} wyodrębnia nazwę sortowanej kolumny:
+        \begin{lstlisting}[language=C]
+	int has_order_asc = _strnicmp("order:", argv[idx], 6) == 0;
+	int has_order_desc = _strnicmp("order-desc:", argv[idx], 6) == 0;
+	has_order = has_order_asc || has_order_desc;
+	order_desc = has_order_desc;
+
+	if (has_order)
+	{
+		char* order_context = NULL;
+		strtok_s(order_raw, ":", &order_context);
+		char* order_token = strtok_s(NULL, ":", &order_context);
+		/* ... przypisanie nazwy kolumny do order_by ... */
+	}
+        \end{lstlisting}
+        Gdy sortowanie jest aktywne, zamiast kopiować całe rekordy do pamięci RAM, silnik przekazuje do funkcji \texttt{qsort} tablicę 4-bajtowych offsetów dyskowych oraz wskaźnik do struktury kontekstowej \texttt{OrderContext}. Funkcja porównująca \texttt{compare\_records} odczytuje bezpośrednio z pliku wartości porównywanych komórek i w zależności od typu danych wykonuje rzutowanie na \texttt{int32\_t}, \texttt{uint32\_t} (dla \texttt{TYPE\_INT\_AUTO\_INC}), \texttt{float} lub leksykograficzne \texttt{\_stricmp}:
+        \begin{lstlisting}[language=C]
+static int compare_records(const void* a, const void* b)
+{
+	OrderContext* context = g_order_context;
+	uint32_t offset_a = *(const uint32_t*)a;
+	uint32_t offset_b = *(const uint32_t*)b;
+
+	/* Odczyt buforow z dysku pod offsetami offset_a i offset_b */
+	void* val_ptr_a = buf_a + context->column_offset;
+	void* val_ptr_b = buf_b + context->column_offset;
+
+	int result = 0;
+	if (context->data_type == TYPE_INT)
+	{
+		const int32_t va = *(int32_t*)val_ptr_a;
+		const int32_t vb = *(int32_t*)val_ptr_b;
+		result = (va > vb) - (va < vb);
+	}
+	else if (context->data_type == TYPE_INT_AUTO_INC)
+	{
+		const uint32_t va = *(uint32_t*)val_ptr_a;
+		const uint32_t vb = *(uint32_t*)val_ptr_b;
+		result = (va > vb) - (va < vb);
+	}
+	else if (context->data_type == TYPE_FLOAT)
+	{
+		const float va = *(float*)val_ptr_a;
+		const float vb = *(float*)val_ptr_b;
+		result = (va > vb) - (va < vb);
+	}
+	else if (context->data_type == TYPE_STRING)
+	{
+		result = _stricmp((char*)val_ptr_a, (char*)val_ptr_b);
+	}
+
+	return context->order_desc ? -result : result;
+}
+        \end{lstlisting}
+        Dzięki temu sortowanie działa bezpośrednio na offsetach plikowych, nie obciążając pamięci RAM alokacją pełnych tabel.
+
+        % KROPKA 4
+        \item \textbf{Dwuwariantowa prezentacja danych za pośrednictwem biblioteki \texttt{printh}:}
+        Wyniki zapytania są formatowane zależnie od flagi \texttt{human\_readable}. W trybie użytkownika generowany jest nagłówek tabeli z prefiksem kolumny \texttt{LP} oraz nazwami pól. Dane komórek są wypisywane przez zestaw funkcji z modułu \texttt{printh} (\texttt{printh\_int}, \texttt{printh\_uint}, \texttt{printh\_float}, \texttt{printh\_str}), które wewnętrznie sterują wyrównaniem tekstu:
+        \begin{lstlisting}[language=C]
+	if (human_readable)
+	{
+		printf("\n--- Tabela: %s ---\nLP   ", target_table->name);
+		for (int j = 0; j < requested_fields_count; j++)
+		{
+			char header_buf[32];
+			if (requested_fields[j]->function_type == FunctionType_None)
+				snprintf(header_buf, sizeof(header_buf), "%s", requested_fields[j]->name);
+			else
+				snprintf(header_buf, sizeof(header_buf), "%s:%s",
+					function_type_to_str(requested_fields[j]->function_type), requested_fields[j]->name);
+			printf("%-15s", header_buf);
+		}
+		printf("\n");
+	}
+
+	for (int index = 0; index < matched_count; index++)
+	{
+		if (human_readable) printf("%-5d", index + 1);
+
+		for (int j = 0; j < requested_fields_count; j++)
+		{
+			if (!human_readable && j != 0) printf(",");
+			/* formatowane wypisanie komorki przez funkcje printh_* */
+		}
+		printf("\n");
+	}
+        \end{lstlisting}
+        W module \texttt{printh.c} flaga \texttt{human\_readable} decyduje o doborze formatu:
+        \begin{lstlisting}[language=C]
+void printh_int(int32_t val, uint8_t human_readable)
+{
+	if (human_readable)
+		printf("%-15d", val);
+	else
+		printf("%d", val);
+}
+        \end{lstlisting}
+        Pozwala to uzyskać estetyczną, kolumnową tabelę tekstową w terminalu lub czysty, jednoliniowy strumień CSV bez konieczności duplikowania logiki renderowania danych w pętli.
+
+    \end{itemize}
+
+\end{document}
